@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PokéSkill Quest</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- YouTube IFrame Player API for automatic completion tracking -->
+    <script src="https://www.youtube.com/iframe_api"></script>
+    <!-- Google Fonts: Inter & Fredoka for bold game-like headings -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        game: ['Fredoka', 'sans-serif'],
+                    },
+                    colors: {
+                        pokeRed: '#EF5350',
+                        pokeDarkRed: '#C62828',
+                        pokeYellow: '#FFCB05',
+                        pokeBlue: '#2A75BB',
+                        pokeSlate: '#0F172A',
+                        pokeCard: '#1E293B',
+                    },
+                    animation: {
+                        'badge-glow': 'badgeGlow 2.2s ease-in-out infinite alternate',
+                        'float': 'float 3s ease-in-out infinite',
+                        'pop-in': 'popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'poke-bounce': 'pokeBounce 0.6s cubic-bezier(0.28, 0.84, 0.42, 1)',
+                    },
+                    keyframes: {
+                        badgeGlow: {
+                            '0%': { filter: 'drop-shadow(0 0 6px rgba(255, 203, 5, 0.4))', transform: 'scale(1)' },
+                            '100%': { filter: 'drop-shadow(0 0 18px rgba(255, 203, 5, 0.95))', transform: 'scale(1.06)' },
+                        },
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-6px)' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.8)' },
+                            '100%': { opacity: '1', transform: 'scale(1)' },
+                        },
+                        pokeBounce: {
+                            '0%, 100%': { transform: 'translateY(0) scale(1)' },
+                            '30%': { transform: 'translateY(-14px) scale(1.08)' },
+                            '60%': { transform: 'translateY(-4px) scale(0.98)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0B1120;
+            color: #F8FAFC;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Inter', sans-serif;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .pokeball-bg {
+            background-image: radial-gradient(circle at 90% 20%, rgba(255,255,255,0.12) 0%, transparent 45%);
+        }
+        .btn-game {
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-game:active {
+            transform: translateY(2px);
+        }
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .view-fade {
+            animation: popIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-slate-950">
+
+    <!-- Confetti Canvas -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- App Container (Mobile-First, Centered on Desktop) -->
+    <div id="app" class="w-full max-w-md min-h-screen bg-slate-900 shadow-2xl flex flex-col relative pb-24 border-x border-slate-800/70">
+
+        <!-- TOP POKÉDEX HEADER -->
+        <header class="bg-gradient-to-br from-pokeRed via-red-600 to-pokeDarkRed pokeball-bg pt-5 pb-5 px-4 rounded-b-3xl shadow-lg border-b-4 border-slate-950 relative z-20">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-11 h-11 rounded-full bg-gradient-to-br from-cyan-300 via-sky-500 to-blue-700 border-4 border-white shadow-[0_0_12px_rgba(56,189,248,0.8)] flex items-center justify-center">
+                        <div class="w-3 h-3 rounded-full bg-white/80 -mt-2 -ml-2"></div>
+                    </div>
+                    <div>
+                        <h1 class="font-game text-xl font-bold tracking-wide text-white leading-none drop-shadow">
+                            PokéSkill <span class="text-pokeYellow">Quest</span>
+                        </h1>
+                        <p id="headerTrainerSubtitle" class="text-[11px] font-semibold text-red-100 mt-0.5 tracking-wide uppercase">
+                            Trainer Ash • Lv. 1
+                        </p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-950/35 backdrop-blur-sm border border-white/20 px-3 py-1.5 rounded-full">
+                    <span class="text-base leading-none">🔥</span>
+                    <span id="headerStreak" class="font-game font-bold text-sm text-pokeYellow">1d</span>
+                </div>
+            </div>
+
+            <!-- Trainer XP & Quick Stats Bar -->
+            <div class="bg-slate-950/30 backdrop-blur-sm rounded-2xl p-2.5 border border-white/15">
+                <div class="flex justify-between items-center text-[11px] font-bold text-white/90 mb-1">
+                    <span id="headerLevelLabel">LEVEL 1 NOVICE</span>
+                    <span id="headerXpText">0 / 100 XP</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900/80 rounded-full overflow-hidden p-0.5">
+                    <div id="headerXpBar" class="h-full bg-gradient-to-r from-pokeYellow via-amber-400 to-yellow-300 rounded-full transition-all duration-500" style="width: 15%"></div>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN DYNAMIC CONTENT AREA -->
+        <main id="mainContent" class="flex-1 px-4 pt-5 pb-6 overflow-y-auto no-scrollbar"></main>
+
+        <!-- BOTTOM NAVIGATION TAB BAR -->
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-slate-950/95 backdrop-blur-md border-t-2 border-slate-800 px-2 py-2.5 z-30 flex items-center justify-around shadow-[0_-8px_24px_rgba(0,0,0,0.45)]">
+            <button data-tab="library" class="nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl transition-all text-pokeYellow bg-slate-800/80">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span class="text-[10px] font-bold tracking-wide">Quests</span>
+            </button>
+
+            <button data-tab="badges" class="nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl transition-all text-slate-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                </svg>
+                <span class="text-[10px] font-bold tracking-wide">Badges</span>
+            </button>
+
+            <button data-tab="add" class="nav-btn flex flex-col items-center gap-1 -mt-5">
+                <div class="w-14 h-14 rounded-full bg-gradient-to-br from-pokeRed to-red-700 border-4 border-slate-900 shadow-lg flex items-center justify-center text-white hover:scale-105 active:scale-95 transition-transform">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                </div>
+                <span class="text-[10px] font-bold tracking-wide text-slate-300 mt-0.5">Add</span>
+            </button>
+
+            <button data-tab="team" class="nav-btn flex flex-col items-center gap-1 px-3 py-1.5 rounded-2xl transition-all text-slate-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <circle cx="12" cy="12" r="9"/>
+                    <path d="M3 12h6m6 0h6"/>
+                    <circle cx="12" cy="12" r="3"/>
+                </svg>
+                <span class="text-[10px] font-bold tracking-wide">Team</span>
+            </button>
+        </nav>
+
+        <!-- CUSTOM TOAST MESSAGE -->
+        <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 w-[90%] max-w-sm bg-slate-800 border-2 border-pokeYellow text-white px-4 py-3 rounded-2xl shadow-2xl z-50 flex items-center gap-3 transition-all duration-300 opacity-0 pointer-events-none -translate-y-4">
+            <span id="toastIcon" class="text-xl">⚡</span>
+            <p id="toastMessage" class="text-sm font-semibold"></p>
+        </div>
+
+        <!-- CELEBRATION / BADGE + POKÉMON MODAL -->
+        <div id="badgeModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden items-center justify-center p-5">
+            <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-pokeYellow rounded-3xl p-5 max-w-sm w-full text-center shadow-[0_0_40px_rgba(255,203,5,0.3)] animate-pop-in">
+                <p class="font-game text-xs uppercase tracking-[0.2em] text-pokeYellow mb-1">Gym Battle Victory!</p>
+                <h2 id="modalTitle" class="font-game text-2xl font-bold text-white mb-3">Badge & Partner Unlocked!</h2>
+
+                <div class="flex items-center justify-center gap-4 my-3 bg-slate-950/60 p-3.5 rounded-2xl border border-slate-700/80">
+                    <div class="flex flex-col items-center">
+                        <div id="modalBadgeSvg" class="w-16 h-16 animate-badge-glow flex items-center justify-center"></div>
+                        <p id="modalBadgeName" class="font-game text-[11px] font-bold text-amber-300 mt-1.5"></p>
+                    </div>
+                    <div id="modalPokemonSection" class="flex flex-col items-center border-l border-slate-700 pl-4">
+                        <div id="modalPokemonArt" class="w-20 h-20 flex items-center justify-center animate-float"></div>
+                        <p id="modalPokemonName" class="font-game text-xs font-bold text-white mt-1"></p>
+                        <span id="modalPokemonType" class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full mt-0.5"></span>
+                    </div>
+                </div>
+
+                <p id="modalPokemonQuote" class="text-xs italic text-sky-200 bg-slate-800/80 rounded-xl px-3 py-2 border border-slate-700/70 mb-2"></p>
+                <p id="modalScoreText" class="text-xs text-slate-400 mb-4"></p>
+                <button id="closeModalBtn" class="btn-game w-full py-3.5 rounded-2xl bg-gradient-to-r from-pokeYellow to-amber-400 text-slate-950 font-game font-bold text-base shadow-lg">
+                    Awesome! Claim Rewards
+                </button>
+            </div>
+        </div>
+
+        <!-- POKÉMON DETAIL SHEET MODAL -->
+        <div id="pokemonDetailModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-end sm:items-center justify-center p-4">
+            <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-2 border-slate-600 rounded-3xl p-5 max-w-sm w-full text-center shadow-2xl animate-pop-in relative">
+                <button id="closeDetailModalBtn" class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold">✕</button>
+                <div id="detailModalContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. ASH'S ANIME POKÉMON ROSTER (All Regions)
+        // =========================================================================
+        const POKEMON_ROSTER = [
+            // Kanto & Orange Islands
+            { id: 25, name: 'Pikachu', type: 'Electric', typeClass: 'bg-amber-400/20 text-amber-300 border-amber-400/50', quote: 'Pika-pi! Every video you finish charges up your brain!' },
+            { id: 1, name: 'Bulbasaur', type: 'Grass', typeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50', quote: 'Steady roots grow the strongest skills. Let’s study!' },
+            { id: 6, name: 'Charizard', type: 'Fire', typeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/50', quote: 'Let your learning fire roar! Conquer that next Gym Battle!' },
+            { id: 7, name: 'Squirtle', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Stay cool, flow through the tough parts, and dive in!' },
+            { id: 12, name: 'Butterfree', type: 'Bug', typeClass: 'bg-lime-500/20 text-lime-300 border-lime-500/50', quote: 'Spread your wings—every new skill lifts you higher!' },
+            { id: 18, name: 'Pidgeot', type: 'Flying', typeClass: 'bg-stone-400/20 text-stone-200 border-stone-400/50', quote: 'Keep your eyes sharp and soar straight toward your goals!' },
+            { id: 99, name: 'Kingler', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Snap up every key concept and crush your daily quiz!' },
+            { id: 89, name: 'Muk', type: 'Poison', typeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/50', quote: 'Stick with your study plan—big hugs for your effort!' },
+            { id: 128, name: 'Tauros', type: 'Normal', typeClass: 'bg-stone-400/20 text-stone-200 border-stone-400/50', quote: 'Charge ahead with unstoppable daily momentum!' },
+            { id: 143, name: 'Snorlax', type: 'Normal', typeClass: 'bg-slate-400/20 text-slate-200 border-slate-400/50', quote: 'Rest well after studying—sleep helps lock in knowledge!' },
+            { id: 131, name: 'Lapras', type: 'Water', typeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50', quote: 'Smooth sailing! Take learning at a steady, calm pace.' },
+            // Johto
+            { id: 214, name: 'Heracross', type: 'Bug', typeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50', quote: 'Stay strong and lift those tough topics like a champ!' },
+            { id: 153, name: 'Bayleef', type: 'Grass', typeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50', quote: 'You’ve got this! I’m cheering loudly for your streak!' },
+            { id: 156, name: 'Quilava', type: 'Fire', typeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/50', quote: 'Warm up your focus and ignite your next victory!' },
+            { id: 158, name: 'Totodile', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Dance through every lesson with joy and energy!' },
+            { id: 164, name: 'Noctowl', type: 'Flying', typeClass: 'bg-amber-500/20 text-amber-200 border-amber-500/50', quote: 'A wise Trainer studies smart, not just hard.' },
+            { id: 232, name: 'Donphan', type: 'Ground', typeClass: 'bg-yellow-600/20 text-yellow-200 border-yellow-600/50', quote: 'Roll right through distractions and finish strong!' },
+            // Hoenn
+            { id: 254, name: 'Sceptile', type: 'Grass', typeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50', quote: 'Stay sharp, move fast, and slice through your quiz!' },
+            { id: 277, name: 'Swellow', type: 'Flying', typeClass: 'bg-blue-500/20 text-blue-200 border-blue-500/50', quote: 'Pure determination can overcome any tough lesson!' },
+            { id: 341, name: 'Corphish', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Hey-hey! Bring that fearless energy to today’s video!' },
+            { id: 324, name: 'Torkoal', type: 'Fire', typeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/50', quote: 'Let it all out—your hard work is paying off!' },
+            { id: 362, name: 'Glalie', type: 'Ice', typeClass: 'bg-cyan-400/20 text-cyan-200 border-cyan-400/50', quote: 'Keep a cool head during the 20-question Gym Battle!' },
+            // Sinnoh
+            { id: 392, name: 'Infernape', type: 'Fire', typeClass: 'bg-red-500/20 text-red-300 border-red-500/50', quote: 'Blaze past your limits—never back down from a challenge!' },
+            { id: 389, name: 'Torterra', type: 'Grass', typeClass: 'bg-emerald-600/20 text-emerald-300 border-emerald-600/50', quote: 'Stay grounded and let your knowledge grow like a forest.' },
+            { id: 398, name: 'Staraptor', type: 'Flying', typeClass: 'bg-slate-400/20 text-slate-200 border-slate-400/50', quote: 'Brave Bird your way straight into mastery!' },
+            { id: 419, name: 'Floatzel', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Ride the wave of momentum—one video at a time!' },
+            { id: 472, name: 'Gliscor', type: 'Ground', typeClass: 'bg-purple-500/20 text-purple-200 border-purple-500/50', quote: 'Turn tricky setbacks into awesome comebacks!' },
+            { id: 443, name: 'Gible', type: 'Dragon', typeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50', quote: 'Chomp down on those notes and master every concept!' },
+            // Unova
+            { id: 553, name: 'Krookodile', type: 'Dark', typeClass: 'bg-rose-500/20 text-rose-200 border-rose-500/50', quote: 'Put on your shades—you’re acing this skill like a boss!' },
+            { id: 501, name: 'Oshawott', type: 'Water', typeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/50', quote: 'Keep your Scalchop ready and smile while you learn!' },
+            { id: 499, name: 'Pignite', type: 'Fire', typeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/50', quote: 'Power through with grit and a burning heart!' },
+            { id: 495, name: 'Snivy', type: 'Grass', typeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50', quote: 'Stay calm, confident, and sharp on every question.' },
+            { id: 559, name: 'Scraggy', type: 'Dark', typeClass: 'bg-yellow-500/20 text-yellow-200 border-yellow-500/50', quote: 'Headbutt those tough bugs until they make sense!' },
+            { id: 521, name: 'Unfezant', type: 'Flying', typeClass: 'bg-slate-400/20 text-slate-200 border-slate-400/50', quote: 'Glide effortlessly through your daily quest checklist!' },
+            { id: 542, name: 'Leavanny', type: 'Bug', typeClass: 'bg-lime-500/20 text-lime-200 border-lime-500/50', quote: 'Weave every small lesson together into real mastery.' },
+            { id: 536, name: 'Palpitoad', type: 'Water', typeClass: 'bg-cyan-500/20 text-cyan-200 border-cyan-500/50', quote: 'Find your rhythm and keep those study vibes rolling!' },
+            { id: 525, name: 'Boldore', type: 'Rock', typeClass: 'bg-stone-500/20 text-stone-200 border-stone-500/50', quote: 'Solid effort builds rock-solid skills!' },
+            // Kalos
+            { id: 658, name: 'Greninja', type: 'Water', typeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50', quote: 'Swift focus! Strike through your daily skill goals!' },
+            { id: 663, name: 'Talonflame', type: 'Fire', typeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/50', quote: 'Blaze ahead at full speed—never lose your spark!' },
+            { id: 701, name: 'Hawlucha', type: 'Fighting', typeClass: 'bg-red-500/20 text-red-300 border-red-500/50', quote: 'Learn with style, pride, and championship flair!' },
+            { id: 706, name: 'Goodra', type: 'Dragon', typeClass: 'bg-purple-400/20 text-purple-200 border-purple-400/50', quote: 'Stay kind to yourself and keep growing every day!' },
+            { id: 715, name: 'Noivern', type: 'Dragon', typeClass: 'bg-indigo-500/20 text-indigo-200 border-indigo-500/50', quote: 'Tune in to the video and let every detail resonate!' },
+            // Alola
+            { id: 722, name: 'Rowlet', type: 'Grass', typeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50', quote: 'Even a quick nap helps—then soar into your quiz!' },
+            { id: 745, name: 'Lycanroc', type: 'Rock', typeClass: 'bg-amber-600/20 text-amber-200 border-amber-600/50', quote: 'Channel your focus and unleash your Dusk Form grit!' },
+            { id: 727, name: 'Incineroar', type: 'Fire', typeClass: 'bg-red-600/20 text-red-300 border-red-600/50', quote: 'Bring the championship energy to today’s lesson!' },
+            { id: 809, name: 'Melmetal', type: 'Steel', typeClass: 'bg-slate-300/20 text-slate-200 border-slate-300/50', quote: 'Forge unbreakable habits one daily quest at a time!' },
+            { id: 804, name: 'Naganadel', type: 'Poison', typeClass: 'bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-500/50', quote: 'Aim beyond the stars—your potential is limitless!' },
+            // Journeys / Galar (Masters Eight Team)
+            { id: 149, name: 'Dragonite', type: 'Dragon', typeClass: 'bg-amber-500/20 text-amber-200 border-amber-500/50', quote: 'Soar past your limits and conquer the next Gym Battle!' },
+            { id: 94, name: 'Gengar', type: 'Ghost', typeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/50', quote: 'Hehe! Turn tricky questions into your favorite game!' },
+            { id: 448, name: 'Lucario', type: 'Fighting', typeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/50', quote: 'Focus your mind—true mastery comes from daily discipline.' },
+            { id: 865, name: "Sirfetch'd", type: 'Fighting', typeClass: 'bg-emerald-400/20 text-emerald-200 border-emerald-400/50', quote: 'Train with honor and strike true on every quiz!' },
+            { id: 882, name: 'Dracovish', type: 'Water', typeClass: 'bg-teal-500/20 text-teal-200 border-teal-500/50', quote: 'Unstoppable energy! Fishious Rend that 20-question test!' }
+        ];
+
+        // =========================================================================
+        // 2. ANIME REGIONS & 64 CUSTOM SVG GYM BADGES
+        // =========================================================================
+        const REGIONS = [
+            { id: 'kanto', name: 'Kanto', emoji: '🔴', league: 'Indigo Plateau League', color: 'from-red-600 to-rose-700' },
+            { id: 'johto', name: 'Johto', emoji: '🟡', league: 'Silver Conference', color: 'from-amber-500 to-orange-600' },
+            { id: 'hoenn', name: 'Hoenn', emoji: '🔵', league: 'Ever Grande Conference', color: 'from-sky-500 to-blue-700' },
+            { id: 'sinnoh', name: 'Sinnoh', emoji: '🟣', league: 'Lily of the Valley Conference', color: 'from-indigo-500 to-purple-700' },
+            { id: 'unova', name: 'Unova', emoji: '⚫', league: 'Vertress Conference', color: 'from-slate-600 to-zinc-800' },
+            { id: 'kalos', name: 'Kalos', emoji: '🔷', league: 'Lumiose Conference', color: 'from-blue-600 to-indigo-700' },
+            { id: 'alola', name: 'Alola', emoji: '🌺', league: 'Manalo Conference', color: 'from-orange-500 to-pink-600' },
+            { id: 'galar', name: 'Galar', emoji: '🛡️', league: 'Masters Eight Tournament', color: 'from-fuchsia-600 to-purple-800' }
+        ];
+
+        const REGION_BADGES = {
+            kanto: [
+                { id: 'boulder', name: 'Boulder Badge', gym: 'Rock', color: '#94A3B8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="30,14 70,14 90,34 90,66 70,86 30,86 10,66 10,34" fill="#8C929C" stroke="#475569" stroke-width="5"/><polygon points="36,24 64,24 78,38 78,62 64,76 36,76 22,62 22,38" fill="#B8BEC7"/><polygon points="36,24 64,24 50,50" fill="#E2E8F0" opacity="0.6"/></svg>` },
+                { id: 'cascade', name: 'Cascade Badge', gym: 'Water', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 C50 8 18 48 18 68 C18 85 32 94 50 94 C68 94 82 85 82 68 C82 48 50 8 50 8Z" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="5"/><path d="M50 26 C50 26 30 55 30 68 C30 78 39 84 48 84 C42 74 44 52 50 26Z" fill="#7DD3FC" opacity="0.9"/><ellipse cx="42" cy="58" rx="4" ry="8" fill="#FFFFFF" opacity="0.7" transform="rotate(-15 42 58)"/></svg>` },
+                { id: 'thunder', name: 'Thunder Badge', gym: 'Electric', color: '#FFCB05', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,4 61,28 87,18 76,42 96,56 71,62 72,88 50,74 28,88 29,62 4,56 24,42 13,18 39,28" fill="#F97316" stroke="#7C2D12" stroke-width="4"/><polygon points="50,20 60,40 82,42 65,57 70,78 50,67 30,78 35,57 18,42 40,40" fill="#FFCB05" stroke="#FEF08A" stroke-width="2"/></svg>` },
+                { id: 'rainbow', name: 'Rainbow Badge', gym: 'Grass', color: '#4ADE80', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="22" r="16" fill="#EF4444"/><circle cx="74" cy="36" r="16" fill="#F97316"/><circle cx="74" cy="64" r="16" fill="#FACC15"/><circle cx="50" cy="78" r="16" fill="#22C55E"/><circle cx="26" cy="64" r="16" fill="#3B82F6"/><circle cx="26" cy="36" r="16" fill="#A855F7"/><circle cx="50" cy="50" r="18" fill="#FDE047" stroke="#FFFFFF" stroke-width="4"/></svg>` },
+                { id: 'soul', name: 'Soul Badge', gym: 'Poison', color: '#F472B6', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 88 C50 88 12 62 12 36 C12 20 24 10 37 10 C44 10 48 14 50 18 C52 14 56 10 63 10 C76 10 88 20 88 36 C88 62 50 88 50 88Z" fill="#EC4899" stroke="#FBCFE8" stroke-width="5"/><path d="M50 74 C50 74 26 55 26 36 C26 27 32 22 39 22 C44 22 48 26 50 30 C52 26 56 22 61 22 C68 22 74 27 74 36 C74 55 50 74 50 74Z" fill="#F472B6"/><ellipse cx="36" cy="34" rx="5" ry="3" fill="#FFFFFF" opacity="0.6" transform="rotate(-30 36 34)"/></svg>` },
+                { id: 'marsh', name: 'Marsh Badge', gym: 'Psychic', color: '#FACC15', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="42" fill="#EAB308" stroke="#FEF08A" stroke-width="5"/><circle cx="50" cy="50" r="28" fill="#CA8A04" stroke="#FACC15" stroke-width="4"/><circle cx="50" cy="50" r="14" fill="#FEF08A"/><ellipse cx="36" cy="32" rx="8" ry="4" fill="#FFFFFF" opacity="0.55" transform="rotate(-35 36 32)"/></svg>` },
+                { id: 'volcano', name: 'Volcano Badge', gym: 'Fire', color: '#FB7185', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 L76 42 L88 64 L50 92 L12 64 L24 42 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="4"/><path d="M50 22 L68 48 L74 64 L50 80 L26 64 L32 48 Z" fill="#F97316"/><path d="M50 36 L60 54 L50 68 L40 54 Z" fill="#FACC15"/></svg>` },
+                { id: 'earth', name: 'Earth Badge', gym: 'Ground', color: '#10B981', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 94 L50 62" stroke="#15803D" stroke-width="8" stroke-linecap="round"/><path d="M50 66 C18 60 12 30 28 12 C46 18 52 38 50 66Z" fill="#22C55E" stroke="#14532D" stroke-width="3"/><path d="M50 66 C82 60 88 30 72 12 C54 18 48 38 50 66Z" fill="#16A34A" stroke="#14532D" stroke-width="3"/><path d="M50 48 C40 30 42 14 50 6 C58 14 60 30 50 48Z" fill="#4ADE80" stroke="#14532D" stroke-width="3"/></svg>` }
+            ],
+            johto: [
+                { id: 'zephyr', name: 'Zephyr Badge', gym: 'Flying', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M12 68 C22 28 52 10 88 18 C72 34 62 46 66 56 C48 54 34 64 26 84 C20 78 16 74 12 68Z" fill="#38BDF8" stroke="#0369A1" stroke-width="4"/><path d="M22 66 C34 38 54 24 78 24 C60 40 42 50 22 66Z" fill="#E0F2FE" opacity="0.85"/></svg>` },
+                { id: 'hive', name: 'Hive Badge', gym: 'Bug', color: '#EF4444', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="50" cy="54" rx="28" ry="34" fill="#DC2626" stroke="#7F1D1D" stroke-width="4"/><path d="M26 42 Q50 32 74 42 M23 56 Q50 46 77 56 M28 70 Q50 62 72 70" stroke="#FEF08A" stroke-width="4" fill="none"/><path d="M36 22 Q24 8 18 16 M64 22 Q76 8 82 16" stroke="#7F1D1D" stroke-width="4" stroke-linecap="round"/></svg>` },
+                { id: 'plain', name: 'Plain Badge', gym: 'Normal', color: '#FDE68A', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 92,50 50,94 8,50" fill="#FDE68A" stroke="#B45309" stroke-width="5"/><polygon points="50,20 76,50 50,80 24,50" fill="#FEF3C7"/><circle cx="50" cy="50" r="10" fill="#F59E0B"/></svg>` },
+                { id: 'fog', name: 'Fog Badge', gym: 'Ghost', color: '#A855F7', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 10 C72 10 88 26 88 50 C88 74 72 90 50 90 C28 90 12 74 12 50 C12 26 28 10 50 10Z" fill="#7E22CE" stroke="#E9D5FF" stroke-width="4"/><path d="M24 58 Q38 44 50 58 T76 58" stroke="#D8B4FE" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="50" cy="36" r="10" fill="#C084FC"/></svg>` },
+                { id: 'storm', name: 'Storm Badge', gym: 'Fighting', color: '#F97316', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M18 44 C18 24 34 14 50 14 C68 14 82 26 82 46 L82 64 C82 78 68 88 50 88 L30 88 C20 88 14 78 18 68 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="4"/><path d="M36 28 L36 52 M50 24 L50 52 M64 28 L64 52" stroke="#FED7AA" stroke-width="5" stroke-linecap="round"/></svg>` },
+                { id: 'mineral', name: 'Mineral Badge', gym: 'Steel', color: '#CBD5E1', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="34" fill="#64748B" stroke="#E2E8F0" stroke-width="5"/><path d="M50 8 L58 22 L42 22 Z M50 92 L58 78 L42 78 Z M8 50 L22 42 L22 58 Z M92 50 L78 42 L78 58 Z" fill="#CBD5E1"/><circle cx="50" cy="50" r="14" fill="#1E293B" stroke="#CBD5E1" stroke-width="4"/></svg>` },
+                { id: 'glacier', name: 'Glacier Badge', gym: 'Ice', color: '#67E8F9', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 64,34 94,34 70,54 80,86 50,68 20,86 30,54 6,34 36,34" fill="#06B6D4" stroke="#CFFAFE" stroke-width="4"/><polygon points="50,20 62,48 50,76 38,48" fill="#67E8F9"/></svg>` },
+                { id: 'rising', name: 'Rising Badge', gym: 'Dragon', color: '#FB7185', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 L78 34 L88 74 L50 92 L12 74 L22 34 Z" fill="#E11D48" stroke="#FFE4E6" stroke-width="4"/><path d="M50 22 L68 46 L50 78 L32 46 Z" fill="#FB7185"/><circle cx="50" cy="48" r="8" fill="#FFFFFF"/></svg>` }
+            ],
+            hoenn: [
+                { id: 'stone', name: 'Stone Badge', gym: 'Rock', color: '#A8A29E', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,8 84,26 84,74 50,92 16,74 16,26" fill="#78716C" stroke="#D6D3D1" stroke-width="5"/><polygon points="50,22 72,34 72,66 50,78 28,66 28,34" fill="#A8A29E"/></svg>` },
+                { id: 'knuckle', name: 'Knuckle Badge', gym: 'Fighting', color: '#FB923C', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="18" y="28" width="64" height="52" rx="18" fill="#EA580C" stroke="#FFEDD5" stroke-width="4"/><circle cx="34" cy="42" r="8" fill="#FDBA74"/><circle cx="50" cy="38" r="8" fill="#FDBA74"/><circle cx="66" cy="42" r="8" fill="#FDBA74"/></svg>` },
+                { id: 'dynamo', name: 'Dynamo Badge', gym: 'Electric', color: '#FACC15', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M56 6 L16 56 L46 56 L38 94 L84 42 L54 42 Z" fill="#FACC15" stroke="#854D0E" stroke-width="4" stroke-linejoin="round"/></svg>` },
+                { id: 'heat', name: 'Heat Badge', gym: 'Fire', color: '#EF4444', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 C66 28 86 42 84 66 C82 84 68 94 50 94 C32 94 18 84 16 66 C14 42 34 28 50 8Z" fill="#DC2626" stroke="#FEF08A" stroke-width="4"/><path d="M50 36 C60 48 68 58 64 74 C60 82 54 86 50 86 C46 86 40 82 36 74 C32 58 40 48 50 36Z" fill="#F97316"/></svg>` },
+                { id: 'balance', name: 'Balance Badge', gym: 'Normal', color: '#F1F5F9', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 90,34 74,90 26,90 10,34" fill="#475569" stroke="#F8FAFC" stroke-width="5"/><line x1="20" y1="50" x2="80" y2="50" stroke="#F8FAFC" stroke-width="5"/><circle cx="50" cy="50" r="12" fill="#E2E8F0"/></svg>` },
+                { id: 'feather', name: 'Feather Badge', gym: 'Flying', color: '#7DD3FC', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M22 86 C26 44 50 18 84 12 C78 44 58 72 22 86Z" fill="#0EA5E9" stroke="#E0F2FE" stroke-width="4"/><path d="M22 86 L72 24" stroke="#E0F2FE" stroke-width="4" stroke-linecap="round"/></svg>` },
+                { id: 'mind', name: 'Mind Badge', gym: 'Psychic', color: '#F472B6', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 88 C50 88 12 62 12 36 C12 20 26 10 38 14 C44 16 48 20 50 24 C52 20 56 16 62 14 C74 10 88 20 88 36 C88 62 50 88 50 88Z" fill="#DB2777" stroke="#FCE7F3" stroke-width="4"/><circle cx="50" cy="48" r="12" fill="#F9A8D4"/></svg>` },
+                { id: 'rain', name: 'Rain Badge', gym: 'Water', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 C50 8 18 46 18 68 C18 85 32 94 50 94 C68 94 82 85 82 68 C82 46 50 8 50 8Z" fill="#0284C7" stroke="#BAE6FD" stroke-width="4"/><circle cx="50" cy="64" r="14" fill="#38BDF8"/></svg>` }
+            ],
+            sinnoh: [
+                { id: 'coal', name: 'Coal Badge', gym: 'Rock', color: '#9CA3AF', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="28,16 72,16 88,50 72,84 28,84 12,50" fill="#374151" stroke="#D1D5DB" stroke-width="5"/><polygon points="36,30 64,30 74,50 64,70 36,70 26,50" fill="#6B7280"/></svg>` },
+                { id: 'forest', name: 'Forest Badge', gym: 'Grass', color: '#4ADE80', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 10 L76 42 L64 42 L84 68 L62 68 L62 90 L38 90 L38 68 L16 68 L36 42 L24 42 Z" fill="#16A34A" stroke="#BBF7D0" stroke-width="4" stroke-linejoin="round"/></svg>` },
+                { id: 'cobble', name: 'Cobble Badge', gym: 'Fighting', color: '#FB7185', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 10 L86 24 V52 C86 72 70 86 50 94 C30 86 14 72 14 52 V24 Z" fill="#E11D48" stroke="#FFE4E6" stroke-width="4"/><rect x="34" y="34" width="32" height="32" rx="6" fill="#FB7185"/></svg>` },
+                { id: 'fen', name: 'Fen Badge', gym: 'Water', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 C50 8 18 46 18 68 C18 84 32 94 50 94 C68 94 82 84 82 68 C82 46 50 8 50 8Z" fill="#0369A1" stroke="#7DD3FC" stroke-width="5"/><path d="M30 62 Q50 50 70 62" stroke="#E0F2FE" stroke-width="5" fill="none" stroke-linecap="round"/></svg>` },
+                { id: 'relic', name: 'Relic Badge', gym: 'Ghost', color: '#C084FC', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 90,50 50,94 10,50" fill="#6B21A8" stroke="#E9D5FF" stroke-width="5"/><circle cx="50" cy="50" r="16" fill="#A855F7"/></svg>` },
+                { id: 'mine', name: 'Mine Badge', gym: 'Steel', color: '#94A3B8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M20 20 L80 20 L88 54 L50 90 L12 54 Z" fill="#475569" stroke="#E2E8F0" stroke-width="4"/><path d="M34 36 L66 36 L50 68 Z" fill="#94A3B8"/></svg>` },
+                { id: 'icicle', name: 'Icicle Badge', gym: 'Ice', color: '#67E8F9', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 76,42 50,94 24,42" fill="#0891B2" stroke="#ECFEFF" stroke-width="4"/><polygon points="50,18 64,42 50,76 36,42" fill="#67E8F9"/></svg>` },
+                { id: 'beacon', name: 'Beacon Badge', gym: 'Electric', color: '#FDE047', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#CA8A04" stroke="#FEF9C3" stroke-width="5"/><polygon points="50,18 60,42 84,50 60,58 50,82 40,58 16,50 40,42" fill="#FDE047"/></svg>` }
+            ],
+            unova: [
+                { id: 'trio', name: 'Trio Badge', gym: 'Mixed', color: '#F59E0B', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="30" r="20" fill="#22C55E" stroke="#FFFFFF" stroke-width="3"/><circle cx="32" cy="64" r="20" fill="#3B82F6" stroke="#FFFFFF" stroke-width="3"/><circle cx="68" cy="64" r="20" fill="#EF4444" stroke="#FFFFFF" stroke-width="3"/></svg>` },
+                { id: 'basic', name: 'Basic Badge', gym: 'Normal', color: '#E2E8F0', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="26" y="14" width="48" height="72" rx="10" fill="#64748B" stroke="#F8FAFC" stroke-width="5"/><rect x="36" y="28" width="28" height="44" rx="4" fill="#CBD5E1"/></svg>` },
+                { id: 'insect', name: 'Insect Badge', gym: 'Bug', color: '#84CC16', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 14 C74 14 88 34 88 58 C88 80 70 90 50 90 C30 90 12 80 12 58 C12 34 26 14 50 14Z" fill="#65A30D" stroke="#ECFCCB" stroke-width="4"/><line x1="50" y1="16" x2="50" y2="88" stroke="#ECFCCB" stroke-width="4"/></svg>` },
+                { id: 'bolt', name: 'Bolt Badge', gym: 'Electric', color: '#FACC15', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><rect x="34" y="10" width="32" height="80" rx="8" fill="#EAB308" stroke="#FEF08A" stroke-width="4"/><path d="M54 22 L38 52 L50 52 L46 78 L62 46 L50 46 Z" fill="#FFFFFF"/></svg>` },
+                { id: 'quake', name: 'Quake Badge', gym: 'Ground', color: '#D97706', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="22,18 78,18 90,50 78,82 22,82 10,50" fill="#B45309" stroke="#FDE68A" stroke-width="4"/><path d="M22 50 L40 38 L52 62 L78 44" stroke="#FDE68A" stroke-width="5" fill="none" stroke-linecap="round"/></svg>` },
+                { id: 'jet', name: 'Jet Badge', gym: 'Flying', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M12 56 L88 22 L66 84 L50 62 Z" fill="#0284C7" stroke="#E0F2FE" stroke-width="4" stroke-linejoin="round"/></svg>` },
+                { id: 'freeze', name: 'Freeze Badge', gym: 'Ice', color: '#22D3EE', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 90,50 50,94 10,50" fill="#0891B2" stroke="#CFFAFE" stroke-width="4"/><polygon points="50,24 72,50 50,76 28,50" fill="#67E8F9"/></svg>` },
+                { id: 'legend', name: 'Legend Badge', gym: 'Dragon', color: '#818CF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 8 L86 24 L82 66 L50 92 L18 66 L14 24 Z" fill="#3730A3" stroke="#E0E7FF" stroke-width="4"/><path d="M50 24 L68 48 L50 76 L32 48 Z" fill="#818CF8"/></svg>` }
+            ],
+            kalos: [
+                { id: 'bug', name: 'Bug Badge', gym: 'Bug', color: '#A3E635', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><ellipse cx="34" cy="40" rx="22" ry="14" fill="#A3E635" stroke="#ECFCCB" stroke-width="3" transform="rotate(-25 34 40)"/><ellipse cx="66" cy="40" rx="22" ry="14" fill="#A3E635" stroke="#ECFCCB" stroke-width="3" transform="rotate(25 66 40)"/><ellipse cx="36" cy="64" rx="16" ry="10" fill="#65A30D" transform="rotate(20 36 64)"/><ellipse cx="64" cy="64" rx="16" ry="10" fill="#65A30D" transform="rotate(-20 64 64)"/></svg>` },
+                { id: 'cliff', name: 'Cliff Badge', gym: 'Rock', color: '#F59E0B', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,10 88,78 12,78" fill="#B45309" stroke="#FEF3C7" stroke-width="4" stroke-linejoin="round"/><polygon points="50,28 70,68 30,68" fill="#F59E0B"/></svg>` },
+                { id: 'rumble', name: 'Rumble Badge', gym: 'Fighting', color: '#EF4444', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,8 68,36 94,50 68,64 50,92 32,64 6,50 32,36" fill="#B91C1C" stroke="#FEE2E2" stroke-width="4"/><circle cx="50" cy="50" r="14" fill="#EF4444"/></svg>` },
+                { id: 'plant', name: 'Plant Badge', gym: 'Grass', color: '#34D399', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 88 C20 76 14 42 50 12 C86 42 80 76 50 88Z" fill="#059669" stroke="#D1FAE5" stroke-width="4"/><line x1="50" y1="20" x2="50" y2="86" stroke="#D1FAE5" stroke-width="4"/></svg>` },
+                { id: 'voltage', name: 'Voltage Badge', gym: 'Electric', color: '#FDE047', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#CA8A04" stroke="#FEF9C3" stroke-width="5"/><path d="M56 18 L34 54 L50 54 L44 82 L68 46 L52 46 Z" fill="#FFFFFF"/></svg>` },
+                { id: 'fairy', name: 'Fairy Badge', gym: 'Fairy', color: '#F9A8D4', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M50 12 C76 12 86 30 86 50 C86 70 76 88 50 88 C24 88 14 70 14 50 C14 30 24 12 50 12Z" fill="#DB2777" stroke="#FCE7F3" stroke-width="4"/><circle cx="50" cy="50" r="16" fill="#F9A8D4"/></svg>` },
+                { id: 'psychic_k', name: 'Psychic Badge', gym: 'Psychic', color: '#C084FC', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><path d="M10 50 Q50 10 90 50 Q50 90 10 50Z" fill="#7E22CE" stroke="#F3E8FF" stroke-width="4"/><circle cx="50" cy="50" r="16" fill="#C084FC"/><circle cx="50" cy="50" r="7" fill="#FFFFFF"/></svg>` },
+                { id: 'iceberg', name: 'Iceberg Badge', gym: 'Ice', color: '#67E8F9', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,36 74,88 26,88 12,36" fill="#0891B2" stroke="#ECFEFF" stroke-width="4"/><polygon points="50,18 72,40 50,74 28,40" fill="#67E8F9"/></svg>` }
+            ],
+            alola: [
+                { id: 'normalium', name: 'Normalium Z', gym: 'Normal', color: '#E2E8F0', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#64748B" stroke="#F8FAFC" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#E2E8F0"/></svg>` },
+                { id: 'fightinium', name: 'Fightinium Z', gym: 'Fighting', color: '#FB923C', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#C2410C" stroke="#FFEDD5" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#FB923C"/></svg>` },
+                { id: 'waterium', name: 'Waterium Z', gym: 'Water', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#0284C7" stroke="#E0F2FE" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#38BDF8"/></svg>` },
+                { id: 'firium', name: 'Firium Z', gym: 'Fire', color: '#F87171', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#DC2626" stroke="#FEE2E2" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#F87171"/></svg>` },
+                { id: 'grassium', name: 'Grassium Z', gym: 'Grass', color: '#4ADE80', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#16A34A" stroke="#DCFCE7" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#4ADE80"/></svg>` },
+                { id: 'rockium', name: 'Rockium Z', gym: 'Rock', color: '#D6D3D1', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#78716C" stroke="#F5F5F4" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#D6D3D1"/></svg>` },
+                { id: 'electrium', name: 'Electrium Z', gym: 'Electric', color: '#FACC15', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#CA8A04" stroke="#FEF9C3" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#FACC15"/></svg>` },
+                { id: 'ghostium', name: 'Ghostium Z', gym: 'Ghost', color: '#A855F7', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><polygon points="50,6 88,38 72,92 28,92 12,38" fill="#7E22CE" stroke="#F3E8FF" stroke-width="5"/><polygon points="50,24 70,44 60,76 40,76 30,44" fill="#A855F7"/></svg>` }
+            ],
+            galar: [
+                { id: 'grass_g', name: 'Grass Badge', gym: 'Grass', color: '#4ADE80', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#16A34A" stroke="#DCFCE7" stroke-width="6"/><path d="M50 24 C66 36 66 64 50 76 C34 64 34 36 50 24Z" fill="#4ADE80"/></svg>` },
+                { id: 'water_g', name: 'Water Badge', gym: 'Water', color: '#38BDF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#0284C7" stroke="#E0F2FE" stroke-width="6"/><path d="M50 22 C50 22 30 48 30 62 C30 72 39 78 50 78 C61 78 70 72 70 62 C70 48 50 22 50 22Z" fill="#38BDF8"/></svg>` },
+                { id: 'fire_g', name: 'Fire Badge', gym: 'Fire', color: '#EF4444', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#DC2626" stroke="#FEF08A" stroke-width="6"/><path d="M50 22 C62 36 72 48 68 66 C64 76 56 80 50 80 C44 80 36 76 32 66 C28 48 38 36 50 22Z" fill="#F97316"/></svg>` },
+                { id: 'fighting_g', name: 'Fighting Badge', gym: 'Fighting', color: '#F97316', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#C2410C" stroke="#FFEDD5" stroke-width="6"/><rect x="32" y="34" width="36" height="32" rx="8" fill="#FB923C"/></svg>` },
+                { id: 'fairy_g', name: 'Fairy Badge', gym: 'Fairy', color: '#F472B6', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#DB2777" stroke="#FCE7F3" stroke-width="6"/><circle cx="50" cy="50" r="16" fill="#F9A8D4"/></svg>` },
+                { id: 'rock_g', name: 'Rock Badge', gym: 'Rock', color: '#A8A29E', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#57534E" stroke="#E7E5E4" stroke-width="6"/><polygon points="50,24 72,50 50,76 28,50" fill="#A8A29E"/></svg>` },
+                { id: 'dark_g', name: 'Dark Badge', gym: 'Dark', color: '#64748B', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#0F172A" stroke="#94A3B8" stroke-width="6"/><path d="M56 26 A22 22 0 1 0 72 68 A18 18 0 1 1 56 26Z" fill="#CBD5E1"/></svg>` },
+                { id: 'dragon_g', name: 'Dragon Badge', gym: 'Dragon', color: '#818CF8', svg: `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="38" fill="#4338CA" stroke="#E0E7FF" stroke-width="6"/><polygon points="50,20 74,50 50,80 26,50" fill="#818CF8"/></svg>` }
+            ]
+        };
+
+        function getBadgesForRegion(regionId) {
+            return REGION_BADGES[regionId] || REGION_BADGES.kanto;
+        }
+
+        function findBadgeAnywhere(badgeId, regionId) {
+            if (regionId && REGION_BADGES[regionId]) {
+                const match = REGION_BADGES[regionId].find(b => b.id === badgeId);
+                if (match) return match;
+            }
+            for (const list of Object.values(REGION_BADGES)) {
+                const match = list.find(b => b.id === badgeId);
+                if (match) return match;
+            }
+            return REGION_BADGES.kanto[0];
+        }
+
+        // =========================================================================
+        // 3. STATE & STORAGE
+        // =========================================================================
+        const STORAGE_KEY = 'pokeskill_quest_v1';
+        const POKEBALL_FALLBACK_SVG = `<svg viewBox="0 0 100 100" class="w-full h-full"><circle cx="50" cy="50" r="46" fill="#FFFFFF" stroke="#0F172A" stroke-width="6"/><path d="M4 50 A46 46 0 0 1 96 50 Z" fill="#EF5350" stroke="#0F172A" stroke-width="6"/><line x1="4" y1="50" x2="96" y2="50" stroke="#0F172A" stroke-width="6"/><circle cx="50" cy="50" r="14" fill="#FFFFFF" stroke="#0F172A" stroke-width="6"/><circle cx="50" cy="50" r="6" fill="#E2E8F0"/></svg>`;
+
+        const CHEER_MESSAGES = [
+            "You're doing awesome, Trainer! Keep that streak alive!",
+            "Every minute you learn makes our team stronger!",
+            "I believe in you! Let's conquer the next Gym Battle!",
+            "Focus like a Champion—your future self will thank you!",
+            "Small daily steps lead to huge skill mastery!"
+        ];
+
+        const STARTER_VIDEOS = [
+            {
+                id: 'vid_starter_1',
+                youtubeId: 'kqtD5dpn9C8',
+                url: 'https://www.youtube.com/watch?v=kqtD5dpn9C8',
+                title: 'Python for Beginners - Full Course',
+                category: 'Coding',
+                badgeId: 'boulder',
+                regionId: 'kanto',
+                notes: 'Variables, loops, functions, and basic data structures.',
+                status: 'watching',
+                watchProgress: 0,
+                bestScore: null,
+                createdAt: Date.now()
+            }
+        ];
+
+        function getPokemonArtUrl(id) {
+            return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/home/${id}.png`;
+        }
+
+        function getPokemonById(id) {
+            return POKEMON_ROSTER.find(p => p.id === id) || POKEMON_ROSTER[0];
+        }
+
+        function ensurePokemonState(s) {
+            if (!Array.isArray(s.unlockedPokemon) || s.unlockedPokemon.length === 0) {
+                s.unlockedPokemon = [
+                    { id: 25, bondXp: 25, caughtAt: new Date().toLocaleDateString(), unlockedBy: 'Starter Partner' }
+                ];
+            }
+            if (!s.activePartnerId) {
+                s.activePartnerId = s.unlockedPokemon[0].id;
+            }
+            return s;
+        }
+
+        function loadState() {
+            const defaultState = {
+                trainer: { name: 'Ash', xp: 0, streak: 1 },
+                videos: STARTER_VIDEOS,
+                earnedBadges: [],
+                currentRegion: 'kanto',
+                leagueChampions: [],
+                unlockedPokemon: [
+                    { id: 25, bondXp: 25, caughtAt: new Date().toLocaleDateString(), unlockedBy: 'Starter Partner' }
+                ],
+                activePartnerId: 25
+            };
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return defaultState;
+                const parsed = JSON.parse(raw);
+                return {
+                    ...defaultState,
+                    ...parsed,
+                    trainer: { ...defaultState.trainer, ...(parsed.trainer || {}) },
+                    videos: Array.isArray(parsed.videos) ? parsed.videos : STARTER_VIDEOS,
+                    earnedBadges: Array.isArray(parsed.earnedBadges) ? parsed.earnedBadges : [],
+                    currentRegion: parsed.currentRegion || 'kanto',
+                    leagueChampions: Array.isArray(parsed.leagueChampions) ? parsed.leagueChampions : []
+                };
+            } catch (e) {
+                return defaultState;
+            }
+        }
+
+        function addPartnerBondXp(amount) {
+            const partnerEntry = state.unlockedPokemon.find(p => p.id === state.activePartnerId) || state.unlockedPokemon[0];
+            if (partnerEntry) partnerEntry.bondXp = (partnerEntry.bondXp || 0) + amount;
+        }
+
+        let state = ensurePokemonState(loadState());
+        let activeTab = 'library';
+        let activeVideoId = null;
+        let currentQuiz = null;
+        let cheerMessageIndex = 0;
+        let ytPlayer = null;
+        let watchProgressTimer = null;
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {}
+            updateHeader();
+        }
+
+        function getTrainerLevelInfo() {
+            const xpPerLevel = 100;
+            const level = Math.floor(state.trainer.xp / xpPerLevel) + 1;
+            const xpInLevel = state.trainer.xp % xpPerLevel;
+            const titles = ['Novice', 'Rookie', 'Explorer', 'Ace Trainer', 'Gym Leader', 'Elite Four', 'Champion'];
+            const rank = titles[Math.min(level - 1, titles.length - 1)];
+            return { level, xpInLevel, xpPerLevel, rank };
+        }
+
+        function updateHeader() {
+            const { level, xpInLevel, xpPerLevel, rank } = getTrainerLevelInfo();
+            document.getElementById('headerTrainerSubtitle').textContent = `Trainer ${state.trainer.name} • Lv. ${level}`;
+            document.getElementById('headerStreak').textContent = `${state.trainer.streak}d`;
+            document.getElementById('headerLevelLabel').textContent = `LEVEL ${level} ${rank.toUpperCase()}`;
+            document.getElementById('headerXpText').textContent = `${xpInLevel} / ${xpPerLevel} XP`;
+            document.getElementById('headerXpBar').style.width = `${Math.max(8, (xpInLevel / xpPerLevel) * 100)}%`;
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // =========================================================================
+        // 4. YOUTUBE AUTO-TRACKING
+        // =========================================================================
+        function destroyYouTubePlayer() {
+            if (watchProgressTimer) {
+                clearInterval(watchProgressTimer);
+                watchProgressTimer = null;
+            }
+            if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+                try { ytPlayer.destroy(); } catch (e) {}
+            }
+            ytPlayer = null;
+        }
+
+        function initYouTubePlayer(video) {
+            destroyYouTubePlayer();
+            if (typeof YT === 'undefined' || !YT.Player) {
+                setTimeout(() => {
+                    if (activeTab === 'watch' && activeVideoId === video.id) initYouTubePlayer(video);
+                }, 400);
+                return;
+            }
+            ytPlayer = new YT.Player('ytPlayerContainer', {
+                videoId: video.youtubeId,
+                playerVars: { rel: 0, playsinline: 1 },
+                events: {
+                    onStateChange: (event) => {
+                        if (event.data === YT.PlayerState.PLAYING) {
+                            startWatchProgressTracking(video.id);
+                        } else if (event.data === YT.PlayerState.PAUSED) {
+                            if (watchProgressTimer) {
+                                clearInterval(watchProgressTimer);
+                                watchProgressTimer = null;
+                            }
+                        } else if (event.data === YT.PlayerState.ENDED) {
+                            if (watchProgressTimer) {
+                                clearInterval(watchProgressTimer);
+                                watchProgressTimer = null;
+                            }
+                            autoCompleteVideo(video.id);
+                        }
+                    }
+                }
+            });
+        }
+
+        function startWatchProgressTracking(videoId) {
+            if (watchProgressTimer) clearInterval(watchProgressTimer);
+            watchProgressTimer = setInterval(() => {
+                if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return;
+                const duration = ytPlayer.getDuration();
+                const currentTime = ytPlayer.getCurrentTime();
+                if (duration > 0) {
+                    const pct = Math.min(100, Math.round((currentTime / duration) * 100));
+                    const video = state.videos.find(v => v.id === videoId);
+                    if (video && pct > (video.watchProgress || 0)) {
+                        video.watchProgress = pct;
+                        saveState();
+                    }
+                    const bar = document.getElementById('watchProgressBar');
+                    const text = document.getElementById('watchProgressText');
+                    if (bar) bar.style.width = `${video?.watchProgress || pct}%`;
+                    if (text) text.textContent = `${video?.watchProgress || pct}% watched`;
+                }
+            }, 1500);
+        }
+
+        function autoCompleteVideo(videoId) {
+            const video = state.videos.find(v => v.id === videoId);
+            if (!video) return;
+            video.watchProgress = 100;
+            if (video.status === 'watching') {
+                video.status = 'ready';
+                state.trainer.xp += 15;
+                addPartnerBondXp(15);
+                saveState();
+                showToast('Video finished! +15 XP & Bond • Gym Battle unlocked!', '🎉');
+            } else {
+                saveState();
+            }
+            if (activeTab === 'watch' && activeVideoId === videoId) render();
+        }
+
+        function unlockNextPokemonForQuiz(videoTitle) {
+            const unlockedIds = new Set(state.unlockedPokemon.map(p => p.id));
+            const next = POKEMON_ROSTER.find(p => !unlockedIds.has(p.id));
+            if (next) {
+                state.unlockedPokemon.push({
+                    id: next.id,
+                    bondXp: 10,
+                    caughtAt: new Date().toLocaleDateString(),
+                    unlockedBy: videoTitle
+                });
+                return { pokemon: next, isNew: true };
+            }
+            return { pokemon: getPokemonById(state.activePartnerId), isNew: false };
+        }
+
+        // =========================================================================
+        // 5. HELPERS (YouTube ID, Toast, Confetti)
+        // =========================================================================
+        function extractYouTubeId(url) {
+            if (!url) return null;
+            const trimmed = url.trim();
+            if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+            const patterns = [
+                /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+                /[?&]v=([a-zA-Z0-9_-]{11})/
+            ];
+            for (const regex of patterns) {
+                const match = trimmed.match(regex);
+                if (match && match[1]) return match[1];
+            }
+            return null;
+        }
+
+        function showToast(message, icon = '⚡') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            document.getElementById('toastIcon').textContent = icon;
+            toast.classList.remove('opacity-0', 'pointer-events-none', '-translate-y-4');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none', '-translate-y-4');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 3000);
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const colors = ['#EF5350', '#FFCB05', '#2A75BB', '#4ADE80', '#F472B6', '#FFFFFF'];
+            const pieces = Array.from({ length: 120 }, () => ({
+                x: Math.random() * canvas.width,
+                y: -20 - Math.random() * canvas.height * 0.4,
+                w: 7 + Math.random() * 6,
+                h: 10 + Math.random() * 8,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 5,
+                vy: 3 + Math.random() * 5,
+                rot: Math.random() * 360,
+                vRot: (Math.random() - 0.5) * 10
+            }));
+            let frame = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                pieces.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vRot;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                frame++;
+                if (frame < 160) requestAnimationFrame(draw);
+                else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+            requestAnimationFrame(draw);
+        }
+
+        // =========================================================================
+        // 6. GEMINI QUIZ GENERATOR (With Smart 20-Question Fallback)
+        // =========================================================================
+        async function generate20QuestionsWithGemini(video) {
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const prompt = `Create a fun, educational 20-question multiple-choice quiz for a learner who just finished watching a YouTube video titled "${video.title}" in the skill category "${video.category}".
+Video notes/topics: "${video.notes || 'General core concepts of ' + video.title}".
+Each question must have exactly 4 short options and 1 correct option index (0 to 3).`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                question: { type: "STRING" },
+                                options: { type: "ARRAY", items: { type: "STRING" } },
+                                answerIndex: { type: "INTEGER" }
+                            },
+                            required: ["question", "options", "answerIndex"]
+                        }
+                    }
+                }
+            };
+            const delays = [1000, 2000, 4000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error('API Error');
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (text) {
+                        const parsed = JSON.parse(text);
+                        if (Array.isArray(parsed) && parsed.length >= 10) return parsed.slice(0, 20);
+                    }
+                } catch (err) {
+                    if (attempt < delays.length) await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+            return buildFallback20Questions(video);
+        }
+
+        function buildFallback20Questions(video) {
+            const topic = video.title;
+            const cat = video.category || 'this skill';
+            const templates = [
+                { q: `What is the primary goal when learning "${topic}"?`, opts: ['Mastering core concepts & practice', 'Skipping fundamentals', 'Memorizing without applying', 'Avoiding real projects'], a: 0 },
+                { q: `Which habit helps you retain knowledge from "${topic}" best?`, opts: ['Passive multitasking', 'Active recall & note-taking', 'Watching once and forgetting', 'Ignoring examples'], a: 1 },
+                { q: `In ${cat}, why are foundational concepts so important?`, opts: ['They slow you down', 'They are only for experts', 'They make advanced topics easier to build on', 'They replace practice'], a: 2 },
+                { q: `What should you do right after finishing this video?`, opts: ['Build a small practice exercise', 'Close your laptop forever', 'Start 10 unrelated courses', 'Skip testing your skills'], a: 0 },
+                { q: `When encountering a tricky concept in ${cat}, what is the best move?`, opts: ['Give up immediately', 'Break it down into smaller parts', 'Guess randomly forever', 'Skip all practice'], a: 1 },
+                { q: `Which approach leads to true mastery of "${topic}"?`, opts: ['Consistency over time', 'One 12-hour cram session', 'Never reviewing notes', 'Avoiding feedback'], a: 0 },
+                { q: `How do you know you truly understand a concept from ${cat}?`, opts: ['You recognize the title', 'You can explain it simply in your own words', 'You saved the video link', 'You watched at 3x speed'], a: 1 },
+                { q: `Why is structured testing like this Gym Battle helpful?`, opts: ['It highlights weak spots to review', 'It wastes study time', 'It removes curiosity', 'It replaces learning'], a: 0 },
+                { q: `What makes a good study note while watching "${topic}"?`, opts: ['Copying every single word', 'Summarizing key ideas & takeaways', 'Leaving the page blank', 'Writing random lyrics'], a: 1 },
+                { q: `In ${cat}, how should you handle mistakes during practice?`, opts: ['Fear them', 'Use them as debugging feedback', 'Hide them', 'Quit the topic'], a: 1 },
+                { q: `What is the recommended way to reinforce daily learning?`, opts: ['Spaced repetition & daily streaks', 'Studying once a month', 'Only watching intros', 'Skipping summaries'], a: 0 },
+                { q: `Before moving to advanced ${cat} topics, what should you verify?`, opts: ['You can apply the basics comfortably', 'You bought expensive gear', 'You skipped every quiz', 'You ignored the docs'], a: 0 },
+                { q: `How does setting a mini-project relate to "${topic}"?`, opts: ['It turns theory into real skill', 'It is unnecessary for learners', 'It slows down retention', 'It confuses the brain'], a: 0 },
+                { q: `What is the benefit of teaching what you learned in ${cat}?`, opts: ['It exposes gaps in understanding', 'It lowers confidence', 'It erases memory', 'Nothing at all'], a: 0 },
+                { q: `Which mindset helps you level up fastest in ${cat}?`, opts: ['Fixed mindset', 'Growth mindset', 'Perfectionist paralysis', 'Rushing without thinking'], a: 1 },
+                { q: `If a section of "${topic}" feels overwhelming, what helps most?`, opts: ['Pause, rewind, and test one small piece', 'Mute the audio', 'Open social media', 'Skip to the end'], a: 0 },
+                { q: `How does tracking completion status in your library help?`, opts: ['It builds momentum and accountability', 'It adds clutter', 'It lowers motivation', 'It hides your badges'], a: 0 },
+                { q: `What is a smart daily target for skill building?`, opts: ['Focused 20–45 minute sessions', 'Zero minutes on weekdays', '10 hours straight with no breaks', 'Random guessing'], a: 0 },
+                { q: `Why pair video tutorials with hands-on exercises?`, opts: ['Passive watching alone fades quickly', 'Videos cannot be paused', 'Exercises are slower', 'Theory is always enough'], a: 0 },
+                { q: `What do you earn by conquering this 20-question Gym Battle?`, opts: ['A shiny Gym Badge & Trainer XP!', 'Nothing', 'A penalty', 'A reset of your progress'], a: 0 }
+            ];
+            return templates.map(t => ({ question: t.q, options: t.opts, answerIndex: t.a }));
+        }
+
+        // =========================================================================
+        // 7. NAVIGATION & VIEW RENDERERS
+        // =========================================================================
+        function switchTab(tabName) {
+            if (activeTab === 'watch' && tabName !== 'watch') destroyYouTubePlayer();
+            activeTab = tabName;
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === 'add') return;
+                const isTarget = btn.dataset.tab === tabName;
+                btn.classList.toggle('text-pokeYellow', isTarget);
+                btn.classList.toggle('bg-slate-800/80', isTarget);
+                btn.classList.toggle('text-slate-400', !isTarget);
+            });
+            render();
+        }
+
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        function render() {
+            const container = document.getElementById('mainContent');
+            if (activeTab === 'library') renderLibrary(container);
+            else if (activeTab === 'add') renderAddVideo(container);
+            else if (activeTab === 'badges') renderBadgeCase(container);
+            else if (activeTab === 'team') renderTeamView(container);
+            else if (activeTab === 'watch') renderWatchView(container);
+            else if (activeTab === 'quiz') renderQuizView(container);
+        }
+
+        function cheerActivePartner() {
+            addPartnerBondXp(5);
+            cheerMessageIndex = (cheerMessageIndex + 1) % CHEER_MESSAGES.length;
+            saveState();
+            const artEl = document.getElementById('activePartnerImg');
+            const msgEl = document.getElementById('activePartnerQuote');
+            if (artEl) {
+                artEl.classList.remove('animate-poke-bounce');
+                void artEl.offsetWidth;
+                artEl.classList.add('animate-poke-bounce');
+            }
+            if (msgEl) msgEl.textContent = `"${CHEER_MESSAGES[cheerMessageIndex]}"`;
+            showToast('+5 Bond XP with your partner!', '💖');
+        }
+
+        function renderLibrary(container) {
+            const completedCount = state.videos.filter(v => v.status === 'badge_earned').length;
+            const partnerEntry = state.unlockedPokemon.find(p => p.id === state.activePartnerId) || state.unlockedPokemon[0];
+            const partnerInfo = getPokemonById(partnerEntry.id);
+            const bondLevel = Math.floor((partnerEntry.bondXp || 0) / 50) + 1;
+            const bondPct = Math.max(10, (((partnerEntry.bondXp || 0) % 50) / 50) * 100);
+
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <div class="bg-gradient-to-br from-slate-800 via-slate-800 to-indigo-950 border-2 border-pokeYellow/60 rounded-3xl p-3.5 shadow-xl relative overflow-hidden">
+                        <div class="flex items-center gap-3">
+                            <div class="relative shrink-0">
+                                <div class="w-20 h-20 rounded-2xl bg-slate-950/60 border border-white/10 flex items-center justify-center p-1 cursor-pointer" onclick="cheerActivePartner()">
+                                    <img id="activePartnerImg" src="${getPokemonArtUrl(partnerInfo.id)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="${partnerInfo.name}" class="w-full h-full object-contain drop-shadow-lg">
+                                    <div style="display:none;" class="w-12 h-12">${POKEBALL_FALLBACK_SVG}</div>
+                                </div>
+                                <span class="absolute -bottom-1.5 -right-1 bg-pokeYellow text-slate-950 font-game font-bold text-[10px] px-1.5 py-0.5 rounded-full shadow">Lv.${bondLevel}</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <div class="flex items-center gap-1.5 min-w-0">
+                                        <h2 class="font-game text-base font-bold text-white truncate">${partnerInfo.name}</h2>
+                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full border ${partnerInfo.typeClass}">${partnerInfo.type}</span>
+                                    </div>
+                                    <button onclick="cheerActivePartner()" class="btn-game shrink-0 bg-pink-500/20 hover:bg-pink-500/30 border border-pink-400/50 text-pink-200 text-[10px] font-bold px-2.5 py-1 rounded-full">💖 Cheer</button>
+                                </div>
+                                <p id="activePartnerQuote" class="text-[11px] text-sky-100 bg-slate-950/50 border border-white/10 rounded-xl px-2.5 py-1.5 mt-1.5 leading-snug italic">"${partnerInfo.quote}"</p>
+                                <div class="flex items-center gap-2 mt-2">
+                                    <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Bond</span>
+                                    <div class="flex-1 h-1.5 bg-slate-950 rounded-full overflow-hidden">
+                                        <div class="h-full bg-gradient-to-r from-pink-400 to-pokeYellow rounded-full transition-all duration-500" style="width:${bondPct}%"></div>
+                                    </div>
+                                    <span class="text-[9px] font-bold text-amber-300">${partnerEntry.bondXp || 0} XP</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between bg-slate-800/80 border border-slate-700 rounded-2xl p-3.5">
+                        <div>
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Skill Library</p>
+                            <h2 class="font-game text-lg font-bold text-white">${state.videos.length} Videos • ${completedCount} Badges</h2>
+                        </div>
+                        <button onclick="switchTab('add')" class="btn-game bg-pokeYellow text-slate-950 font-game font-bold text-xs px-3.5 py-2 rounded-xl shadow">+ Add Link</button>
+                    </div>
+
+                    ${state.videos.length === 0 ? `
+                        <div class="text-center py-12 px-4 bg-slate-800/40 rounded-3xl border border-dashed border-slate-700">
+                            <div class="text-5xl mb-3 animate-float">📺</div>
+                            <h3 class="font-game text-lg font-bold text-white">Your Holder is Empty!</h3>
+                            <p class="text-xs text-slate-400 mt-1 mb-4">Paste any YouTube video URL to start watching and earning Gym Badges.</p>
+                            <button onclick="switchTab('add')" class="btn-game bg-pokeRed text-white font-game font-bold px-5 py-2.5 rounded-xl">Add First Video</button>
+                        </div>
+                    ` : `
+                        <div class="space-y-3.5">
+                            ${state.videos.map(video => {
+                                const badge = findBadgeAnywhere(video.badgeId, video.regionId);
+                                const thumb = `https://img.youtube.com/vi/${video.youtubeId}/hqdefault.jpg`;
+                                const statusMap = {
+                                    watching: { label: 'Watching', cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40' },
+                                    ready: { label: 'Ready for Gym Battle', cls: 'bg-amber-500/20 text-pokeYellow border-amber-500/40' },
+                                    badge_earned: { label: 'Badge Earned!', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' }
+                                };
+                                const st = statusMap[video.status] || statusMap.watching;
+                                return `
+                                <div class="bg-slate-800 border border-slate-700/80 rounded-3xl overflow-hidden shadow-lg transition-all hover:border-slate-500">
+                                    <div class="relative cursor-pointer" onclick="openVideo('${video.id}')">
+                                        <img src="${thumb}" onerror="this.src='https://placehold.co/480x270/1E293B/FFCB05?text=YouTube+Skill'" alt="${escapeHtml(video.title)}" class="w-full h-40 object-cover">
+                                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-black/20"></div>
+                                        <span class="absolute top-3 left-3 bg-slate-950/80 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border border-white/15">${escapeHtml(video.category)}</span>
+                                        <div class="absolute inset-0 flex items-center justify-center">
+                                            <div class="w-12 h-12 rounded-full bg-pokeRed/90 border-2 border-white flex items-center justify-center shadow-lg">
+                                                <svg class="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                                            </div>
+                                        </div>
+                                        <div class="absolute bottom-2.5 right-3 w-8 h-8 ${video.status === 'badge_earned' ? 'animate-badge-glow' : 'opacity-40 grayscale'}">${badge.svg}</div>
+                                        <span class="absolute bottom-3 left-3 text-[10px] font-bold px-2.5 py-1 rounded-full border ${st.cls}">${st.label}</span>
+                                    </div>
+                                    <div class="p-3.5">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <h3 onclick="openVideo('${video.id}')" class="font-game font-bold text-base text-white leading-snug cursor-pointer line-clamp-2 flex-1">${escapeHtml(video.title)}</h3>
+                                            <button onclick="deleteVideo('${video.id}')" title="Delete video" class="text-slate-500 hover:text-red-400 p-1 rounded-lg transition-colors">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            </button>
+                                        </div>
+                                        <div class="flex items-center gap-2 mt-3">
+                                            <button onclick="openVideo('${video.id}')" class="btn-game flex-1 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold">Watch Video</button>
+                                            ${video.status === 'watching' ? `
+                                                <button onclick="startGymBattle('${video.id}')" class="btn-game flex-1 py-2 rounded-xl bg-slate-700/70 text-slate-300 border border-slate-600 text-xs font-game font-bold">🔒 Locked</button>
+                                            ` : `
+                                                <button onclick="startGymBattle('${video.id}')" class="btn-game flex-1 py-2 rounded-xl bg-gradient-to-r from-pokeYellow to-amber-400 text-slate-950 text-xs font-game font-bold shadow">⚔️ ${video.status === 'badge_earned' ? 'Retake Quiz' : 'Gym Battle'}</button>
+                                            `}
+                                        </div>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderAddVideo(container) {
+            const region = REGIONS.find(r => r.id === state.currentRegion) || REGIONS[0];
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-5 shadow-xl">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <span class="text-2xl">📥</span>
+                            <div>
+                                <h2 class="font-game text-xl font-bold text-white leading-tight">Add YouTube Skill</h2>
+                                <p class="text-xs text-slate-400">Save any tutorial to unlock its 20-question Gym Battle</p>
+                            </div>
+                        </div>
+
+                        <form id="addVideoForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wide mb-1.5">YouTube URL *</label>
+                                <input type="url" id="inputUrl" required placeholder="https://www.youtube.com/watch?v=..." class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-pokeYellow transition-colors">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wide mb-1.5">Video / Skill Title *</label>
+                                <input type="text" id="inputTitle" required placeholder="e.g., Python Crash Course" class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-pokeYellow transition-colors">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wide mb-1.5">Skill Category</label>
+                                    <select id="inputCategory" class="w-full px-3 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-pokeYellow">
+                                        <option value="Coding">Coding</option>
+                                        <option value="Design">Design</option>
+                                        <option value="Languages">Languages</option>
+                                        <option value="Science">Science</option>
+                                        <option value="Business">Business</option>
+                                        <option value="Fitness">Fitness</option>
+                                        <option value="Other">Other</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-wide mb-1.5">Target Badge (${region.name})</label>
+                                    <select id="inputBadge" class="w-full px-3 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-pokeYellow">
+                                        ${getBadgesForRegion(region.id).map(b => `<option value="${b.id}">${b.name}</option>`).join('')}
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 uppercase tracking-wide mb-1.5">Key Topics / Notes (Optional)</label>
+                                <textarea id="inputNotes" rows="3" placeholder="Paste key topics or a short summary so the AI generates sharper quiz questions..." class="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-white text-sm focus:outline-none focus:border-pokeYellow transition-colors resize-none"></textarea>
+                            </div>
+                            <button type="submit" class="btn-game w-full py-3.5 rounded-2xl bg-gradient-to-r from-pokeRed to-red-600 text-white font-game font-bold text-base shadow-lg border-b-4 border-red-900">
+                                Pokéball Go! Save Video
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('addVideoForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const url = document.getElementById('inputUrl').value;
+                const youtubeId = extractYouTubeId(url);
+                if (!youtubeId) {
+                    showToast('Please enter a valid YouTube video URL!', '⚠️');
+                    return;
+                }
+                state.videos.unshift({
+                    id: 'vid_' + Date.now(),
+                    youtubeId,
+                    url,
+                    title: document.getElementById('inputTitle').value.trim(),
+                    category: document.getElementById('inputCategory').value,
+                    badgeId: document.getElementById('inputBadge').value,
+                    regionId: region.id,
+                    notes: document.getElementById('inputNotes').value.trim(),
+                    status: 'watching',
+                    watchProgress: 0,
+                    bestScore: null,
+                    createdAt: Date.now()
+                });
+                addPartnerBondXp(10);
+                saveState();
+                showToast('Video saved! +10 Partner Bond XP', '✅');
+                switchTab('library');
+            });
+        }
+
+        function openVideo(videoId) {
+            activeVideoId = videoId;
+            activeTab = 'watch';
+            render();
+        }
+
+        function renderWatchView(container) {
+            const video = state.videos.find(v => v.id === activeVideoId);
+            if (!video) return switchTab('library');
+            const badge = findBadgeAnywhere(video.badgeId, video.regionId);
+            const progress = video.status === 'watching' ? (video.watchProgress || 0) : 100;
+            const isUnlocked = video.status === 'ready' || video.status === 'badge_earned';
+
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <button onclick="switchTab('library')" class="flex items-center gap-1.5 text-xs font-bold text-slate-300 hover:text-pokeYellow">← Back to Library</button>
+                    <div class="w-full aspect-video rounded-3xl overflow-hidden bg-black border-2 border-slate-700 shadow-2xl">
+                        <div id="ytPlayerContainer" class="w-full h-full"></div>
+                    </div>
+                    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="bg-pokeBlue/30 text-sky-300 border border-sky-500/40 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full">${escapeHtml(video.category)}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-bold text-slate-400">Reward:</span>
+                                <div class="w-6 h-6">${badge.svg}</div>
+                            </div>
+                        </div>
+                        <h2 class="font-game text-xl font-bold text-white leading-snug">${escapeHtml(video.title)}</h2>
+                        ${video.notes ? `<p class="text-xs text-slate-300 bg-slate-900/70 p-3 rounded-2xl border border-slate-700/60 leading-relaxed">${escapeHtml(video.notes)}</p>` : ''}
+                        <div class="bg-slate-950/60 p-3 rounded-2xl border border-slate-700/70 space-y-1.5">
+                            <div class="flex justify-between items-center text-[11px] font-bold">
+                                <span class="${isUnlocked ? 'text-emerald-400' : 'text-sky-300'}">${isUnlocked ? '✅ Video Completed!' : '🎬 Auto-Tracking Active'}</span>
+                                <span id="watchProgressText" class="text-slate-300">${progress}% watched</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="watchProgressBar" class="h-full bg-gradient-to-r ${isUnlocked ? 'from-emerald-400 to-green-500' : 'from-sky-400 to-pokeYellow'} rounded-full transition-all duration-300" style="width:${progress}%"></div>
+                            </div>
+                        </div>
+                        <div class="pt-1">
+                            ${isUnlocked ? `
+                                <button onclick="startGymBattle('${video.id}')" class="btn-game w-full py-3.5 rounded-2xl bg-gradient-to-r from-pokeYellow to-amber-400 text-slate-950 font-game font-bold text-base shadow-lg border-b-4 border-amber-600">⚔️ Start 20-Question Gym Battle</button>
+                            ` : `
+                                <button disabled class="w-full py-3.5 rounded-2xl bg-slate-700/70 text-slate-400 font-game font-bold text-sm border border-slate-600 cursor-not-allowed">🔒 Finish Video to Unlock Gym Battle</button>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => initYouTubePlayer(video), 50);
+        }
+
+        function deleteVideo(videoId) {
+            state.videos = state.videos.filter(v => v.id !== videoId);
+            saveState();
+            showToast('Video removed from Library', '🗑️');
+            render();
+        }
+
+        async function startGymBattle(videoId) {
+            const video = state.videos.find(v => v.id === videoId);
+            if (!video) return;
+            if (video.status === 'watching') {
+                showToast('Finish watching the video first to unlock the Gym Battle!', '🔒');
+                openVideo(videoId);
+                return;
+            }
+            activeVideoId = videoId;
+            activeTab = 'quiz';
+            currentQuiz = { videoId, isLeague: false, questions: [], currentIndex: 0, answers: [], isGenerating: true };
+            render();
+            currentQuiz.questions = await generate20QuestionsWithGemini(video);
+            currentQuiz.isGenerating = false;
+            render();
+        }
+
+        async function startLeagueBattle(regionId) {
+            const region = REGIONS.find(r => r.id === regionId) || REGIONS[0];
+            activeTab = 'quiz';
+            currentQuiz = {
+                videoId: null,
+                isLeague: true,
+                regionId: region.id,
+                leagueTitle: `${region.name} ${region.league}`,
+                questions: [],
+                currentIndex: 0,
+                answers: [],
+                isGenerating: true
+            };
+            render();
+            currentQuiz.questions = await generate20QuestionsWithGemini({
+                title: `${region.name} Region Final League Championship`,
+                category: 'Mastery & Mixed Skills',
+                notes: state.videos.map(v => v.title).join(', ') || 'General learning mastery, discipline, and problem solving'
+            });
+            currentQuiz.isGenerating = false;
+            render();
+        }
+
+        function renderQuizView(container) {
+            const isLeague = Boolean(currentQuiz?.isLeague);
+            const video = isLeague ? null : state.videos.find(v => v.id === currentQuiz?.videoId);
+            if ((!isLeague && !video) || !currentQuiz) return switchTab('library');
+            const battleTitle = isLeague ? currentQuiz.leagueTitle : video.title;
+
+            if (currentQuiz.isGenerating) {
+                container.innerHTML = `
+                    <div class="view-fade flex flex-col items-center justify-center text-center py-20 px-4">
+                        <div class="w-16 h-16 rounded-full border-4 border-pokeYellow border-t-pokeRed animate-spin mb-5"></div>
+                        <h2 class="font-game text-xl font-bold text-white">${isLeague ? 'Entering League Stadium...' : 'Preparing Gym Battle...'}</h2>
+                        <p class="text-xs text-slate-400 mt-2 max-w-xs">Generating 20 ${isLeague ? 'Championship' : 'skill'} questions for <span class="text-pokeYellow font-semibold">${escapeHtml(battleTitle)}</span></p>
+                    </div>
+                `;
+                return;
+            }
+
+            const total = currentQuiz.questions.length;
+            const idx = currentQuiz.currentIndex;
+
+            if (idx >= total) {
+                const score = currentQuiz.answers.reduce((acc, ans, i) => acc + (ans === currentQuiz.questions[i].answerIndex ? 1 : 0), 0);
+                const passed = score >= Math.ceil(total * 0.7);
+                const badge = isLeague ? null : findBadgeAnywhere(video.badgeId, video.regionId);
+                container.innerHTML = `
+                    <div class="view-fade bg-slate-800 border-2 ${passed ? 'border-pokeYellow' : 'border-slate-700'} rounded-3xl p-6 text-center space-y-4 shadow-xl">
+                        <p class="font-game text-xs uppercase tracking-widest ${passed ? 'text-pokeYellow' : 'text-slate-400'}">${passed ? (isLeague ? '👑 League Champion!' : 'Victory!') : 'Battle Ended'}</p>
+                        <h2 class="font-game text-3xl font-bold text-white">${score} / ${total}</h2>
+                        <p class="text-sm text-slate-300">
+                            ${isLeague
+                                ? (passed ? `Incredible! You conquered the <b>${escapeHtml(battleTitle)}</b> and earned the Champion Trophy!` : `You need at least 14/20 (70%) to become Champion. Train harder and re-challenge!`)
+                                : (passed ? `Amazing job, Trainer! You passed with ${Math.round((score/total)*100)}% and earned the <b>${badge.name}</b>!` : `You need at least 14/20 (70%) to earn the ${badge.name}. Review the video and try again!`)}
+                        </p>
+                        <div class="w-24 h-24 mx-auto flex items-center justify-center ${passed ? 'animate-badge-glow' : 'opacity-30 grayscale'}">${isLeague ? '<span class="text-6xl">🏆</span>' : badge.svg}</div>
+                        <div class="flex gap-2.5 pt-2">
+                            <button onclick="switchTab('library')" class="btn-game flex-1 py-3 rounded-2xl bg-slate-700 text-white font-game font-bold text-sm">Library</button>
+                            <button onclick="switchTab('badges')" class="btn-game flex-1 py-3 rounded-2xl bg-gradient-to-r from-pokeYellow to-amber-400 text-slate-950 font-game font-bold text-sm">Badge Case</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const q = currentQuiz.questions[idx];
+            const progressPct = ((idx + 1) / total) * 100;
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <div class="flex items-center justify-between text-xs font-bold">
+                        <button onclick="switchTab('library')" class="text-slate-400 hover:text-white">✕ Quit Battle</button>
+                        <span class="text-pokeYellow font-game">Question ${idx + 1} / ${total}</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-pokeRed via-amber-400 to-pokeYellow transition-all duration-300" style="width: ${progressPct}%"></div>
+                    </div>
+                    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-5 shadow-xl space-y-5">
+                        <h3 class="font-game text-lg font-bold text-white leading-snug">${escapeHtml(q.question)}</h3>
+                        <div class="space-y-2.5">
+                            ${q.options.map((opt, oIdx) => `
+                                <button onclick="answerQuestion(${oIdx})" class="btn-game w-full text-left p-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-700 border border-slate-700 hover:border-pokeYellow text-sm text-slate-100 font-medium flex items-center gap-3 transition-all">
+                                    <span class="w-7 h-7 rounded-xl bg-slate-800 text-pokeYellow font-game font-bold text-xs flex items-center justify-center shrink-0">${String.fromCharCode(65 + oIdx)}</span>
+                                    <span>${escapeHtml(opt)}</span>
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function answerQuestion(optionIndex) {
+            if (!currentQuiz) return;
+            currentQuiz.answers.push(optionIndex);
+            currentQuiz.currentIndex++;
+
+            if (currentQuiz.currentIndex >= currentQuiz.questions.length) {
+                const total = currentQuiz.questions.length;
+                const score = currentQuiz.answers.reduce((acc, ans, i) => acc + (ans === currentQuiz.questions[i].answerIndex ? 1 : 0), 0);
+                const passed = score >= Math.ceil(total * 0.7);
+
+                if (currentQuiz.isLeague) {
+                    if (passed) {
+                        if (!state.leagueChampions.includes(currentQuiz.regionId)) state.leagueChampions.push(currentQuiz.regionId);
+                        state.trainer.xp += 250;
+                        addPartnerBondXp(100);
+                        saveState();
+                        launchConfetti();
+                        showToast('🏆 YOU ARE THE REGION CHAMPION! +250 XP!', '👑');
+                    } else {
+                        state.trainer.xp += 40;
+                        addPartnerBondXp(20);
+                        saveState();
+                        showToast('Close battle! +40 XP for challenging the League!', '🔥');
+                    }
+                } else {
+                    const video = state.videos.find(v => v.id === currentQuiz.videoId);
+                    if (video) {
+                        video.bestScore = Math.max(video.bestScore || 0, score);
+                        if (passed) {
+                            video.status = 'badge_earned';
+                            state.trainer.xp += 100;
+                            addPartnerBondXp(40);
+                            const regionId = video.regionId || state.currentRegion || 'kanto';
+                            if (!state.earnedBadges.find(b => b.videoId === video.id)) {
+                                state.earnedBadges.unshift({
+                                    videoId: video.id,
+                                    videoTitle: video.title,
+                                    badgeId: video.badgeId,
+                                    regionId,
+                                    score,
+                                    total,
+                                    date: new Date().toLocaleDateString()
+                                });
+                            }
+                            const reward = unlockNextPokemonForQuiz(video.title);
+                            saveState();
+                            openBadgeModal(video, score, total, reward);
+                        } else {
+                            state.trainer.xp += 20;
+                            addPartnerBondXp(10);
+                            saveState();
+                            showToast('Good try! +20 XP & +10 Bond for battling', '💪');
+                        }
+                    }
+                }
+            }
+            render();
+        }
+
+        function openBadgeModal(video, score, total, reward) {
+            const badge = findBadgeAnywhere(video.badgeId, video.regionId);
+            document.getElementById('modalBadgeSvg').innerHTML = badge.svg;
+            document.getElementById('modalBadgeName').textContent = badge.name;
+            document.getElementById('modalScoreText').textContent = `Scored ${score}/${total} on "${video.title}" • +100 Trainer XP!`;
+
+            const poke = reward?.pokemon || getPokemonById(state.activePartnerId);
+            document.getElementById('modalTitle').textContent = reward?.isNew ? `Badge & ${poke.name} Unlocked!` : `Victory! ${poke.name} is Proud!`;
+            document.getElementById('modalPokemonArt').innerHTML = `
+                <img src="${getPokemonArtUrl(poke.id)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="${poke.name}" class="w-full h-full object-contain drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]">
+                <div style="display:none;" class="w-14 h-14">${POKEBALL_FALLBACK_SVG}</div>
+            `;
+            document.getElementById('modalPokemonName').textContent = reward?.isNew ? `NEW! ${poke.name}` : poke.name;
+            const typeEl = document.getElementById('modalPokemonType');
+            typeEl.textContent = poke.type;
+            typeEl.className = `text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border mt-0.5 ${poke.typeClass}`;
+            document.getElementById('modalPokemonQuote').textContent = `"${poke.quote}"`;
+
+            const modal = document.getElementById('badgeModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            launchConfetti();
+        }
+
+        document.getElementById('closeModalBtn').addEventListener('click', () => {
+            const modal = document.getElementById('badgeModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        document.getElementById('closeDetailModalBtn').addEventListener('click', () => {
+            const modal = document.getElementById('pokemonDetailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        });
+
+        function renderTeamView(container) {
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <div class="flex items-center justify-between bg-slate-800 border border-slate-700 rounded-2xl p-3.5">
+                        <div>
+                            <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">My Pokémon Team</p>
+                            <h2 class="font-game text-lg font-bold text-white">${state.unlockedPokemon.length} / ${POKEMON_ROSTER.length} Caught</h2>
+                        </div>
+                        <span class="text-2xl">⚡</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-3">
+                        ${POKEMON_ROSTER.map(p => {
+                            const entry = state.unlockedPokemon.find(u => u.id === p.id);
+                            const isUnlocked = Boolean(entry);
+                            const isActive = p.id === state.activePartnerId;
+                            return `
+                                <button ${isUnlocked ? `onclick="openPokemonDetail(${p.id})"` : ''} class="relative flex flex-col items-center text-center p-2.5 rounded-2xl border transition-all ${isActive ? 'bg-indigo-950/80 border-pokeYellow shadow-[0_0_16px_rgba(255,203,5,0.25)]' : isUnlocked ? 'bg-slate-800 border-slate-700 hover:border-slate-500' : 'bg-slate-900/60 border-slate-800 opacity-60 cursor-default'}">
+                                    ${isActive ? `<span class="absolute -top-2 left-1/2 -translate-x-1/2 bg-pokeYellow text-slate-950 text-[8px] font-game font-bold uppercase px-2 py-0.5 rounded-full">Partner</span>` : ''}
+                                    <div class="w-16 h-16 flex items-center justify-center">
+                                        <img src="${getPokemonArtUrl(p.id)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="${p.name}" class="w-full h-full object-contain ${isUnlocked ? '' : 'brightness-0 opacity-40'}">
+                                        <div style="display:none;" class="w-10 h-10 ${isUnlocked ? '' : 'opacity-30'}">${POKEBALL_FALLBACK_SVG}</div>
+                                    </div>
+                                    <p class="font-game text-xs font-bold mt-1 ${isUnlocked ? 'text-white' : 'text-slate-500'}">${isUnlocked ? p.name : '???'}</p>
+                                    <span class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full border mt-0.5 ${isUnlocked ? p.typeClass : 'bg-slate-800 text-slate-600 border-slate-700'}">${isUnlocked ? p.type : 'Locked'}</span>
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+                    <p class="text-center text-[11px] text-slate-400 px-4">Pass each 20-question Gym Battle quiz to unlock a new Pokémon partner for your team!</p>
+                </div>
+            `;
+        }
+
+        function openPokemonDetail(pokemonId) {
+            const entry = state.unlockedPokemon.find(u => u.id === pokemonId);
+            if (!entry) return;
+            const p = getPokemonById(pokemonId);
+            const bondLevel = Math.floor((entry.bondXp || 0) / 50) + 1;
+            const isActive = pokemonId === state.activePartnerId;
+
+            document.getElementById('detailModalContent').innerHTML = `
+                <div class="w-28 h-28 mx-auto mb-2 flex items-center justify-center animate-float">
+                    <img src="${getPokemonArtUrl(p.id)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" alt="${p.name}" class="w-full h-full object-contain drop-shadow-[0_0_16px_rgba(255,255,255,0.3)]">
+                    <div style="display:none;" class="w-16 h-16">${POKEBALL_FALLBACK_SVG}</div>
+                </div>
+                <span class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${p.typeClass}">${p.type}</span>
+                <h2 class="font-game text-2xl font-bold text-white mt-2">${p.name}</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Bond Level ${bondLevel} • ${entry.bondXp || 0} Bond XP</p>
+                <p class="text-xs italic text-sky-200 bg-slate-950/50 border border-slate-700 rounded-2xl p-3 mt-3">"${p.quote}"</p>
+                <p class="text-[11px] text-slate-400 mt-3">Unlocked via: <span class="text-slate-200 font-semibold">${escapeHtml(entry.unlockedBy || 'Gym Battle')}</span></p>
+                <div class="mt-4">
+                    ${isActive ? `
+                        <button disabled class="w-full py-3 rounded-2xl bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-game font-bold text-sm">✓ Active Partner</button>
+                    ` : `
+                        <button onclick="setActivePartner(${p.id})" class="btn-game w-full py-3 rounded-2xl bg-gradient-to-r from-pokeYellow to-amber-400 text-slate-950 font-game font-bold text-sm shadow-lg">⚡ Set as Active Partner</button>
+                    `}
+                </div>
+            `;
+            const modal = document.getElementById('pokemonDetailModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function setActivePartner(pokemonId) {
+            state.activePartnerId = pokemonId;
+            saveState();
+            const modal = document.getElementById('pokemonDetailModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            showToast(`${getPokemonById(pokemonId).name} is now your Active Partner!`, '⚡');
+            render();
+        }
+
+        function selectRegion(regionId) {
+            state.currentRegion = regionId;
+            saveState();
+            render();
+        }
+
+        function renderBadgeCase(container) {
+            const { level, rank } = getTrainerLevelInfo();
+            const currentRegion = REGIONS.find(r => r.id === state.currentRegion) || REGIONS[0];
+            const regionBadges = state.earnedBadges.filter(eb => (eb.regionId || 'kanto') === currentRegion.id);
+            const uniqueBadgeCount = new Set(regionBadges.map(eb => eb.badgeId)).size;
+            const isLeagueUnlocked = uniqueBadgeCount >= 8;
+            const isChampion = state.leagueChampions.includes(currentRegion.id);
+
+            container.innerHTML = `
+                <div class="view-fade space-y-4">
+                    <div class="flex flex-wrap gap-2 pb-1">
+                        ${REGIONS.map(r => {
+                            const isSel = r.id === currentRegion.id;
+                            const isChamp = state.leagueChampions.includes(r.id);
+                            return `
+                                <button onclick="selectRegion('${r.id}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-game font-bold border transition-all flex items-center gap-1.5 ${isSel ? 'bg-pokeYellow text-slate-950 border-pokeYellow shadow' : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'}">
+                                    <span>${r.emoji}</span>
+                                    <span>${r.name}</span>
+                                    ${isChamp ? '<span>👑</span>' : ''}
+                                </button>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <div class="bg-gradient-to-br from-slate-800 to-slate-900 border-2 border-slate-700 rounded-3xl p-4 shadow-xl">
+                        <div class="flex items-center justify-between mb-3">
+                            <div>
+                                <p class="text-[10px] font-bold uppercase tracking-widest text-pokeYellow">Trainer Card • ${currentRegion.name}</p>
+                                <h2 class="font-game text-2xl font-bold text-white">${state.trainer.name}</h2>
+                                <p class="text-xs text-slate-400">Lv. ${level} ${rank}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-game text-2xl font-bold text-pokeYellow">${uniqueBadgeCount}/8</p>
+                                <p class="text-[10px] font-bold uppercase text-slate-400">${currentRegion.name} Badges</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2 text-center bg-slate-950/60 p-2.5 rounded-2xl border border-slate-800">
+                            <div><p class="font-game text-base font-bold text-white">${state.trainer.xp}</p><p class="text-[10px] text-slate-400">Total XP</p></div>
+                            <div><p class="font-game text-base font-bold text-amber-400">${state.leagueChampions.length}</p><p class="text-[10px] text-slate-400">Trophies</p></div>
+                            <div><p class="font-game text-base font-bold text-emerald-400">${state.videos.length}</p><p class="text-[10px] text-slate-400">Videos</p></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gradient-to-r ${currentRegion.color} rounded-3xl p-4 border-2 ${isLeagueUnlocked ? 'border-pokeYellow shadow-[0_0_20px_rgba(255,203,5,0.25)]' : 'border-white/15 opacity-90'}">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <p class="text-[10px] font-bold uppercase tracking-widest text-white/80">Final League</p>
+                                <h3 class="font-game text-base font-bold text-white">${currentRegion.league}</h3>
+                                <p class="text-[11px] text-white/90 mt-0.5">${isChampion ? '👑 Champion Trophy Earned!' : isLeagueUnlocked ? 'All 8 badges collected! Enter the League!' : `Earn ${8 - uniqueBadgeCount} more ${currentRegion.name} badge(s) to unlock`}</p>
+                            </div>
+                            <span class="text-3xl shrink-0">${isChampion ? '👑' : isLeagueUnlocked ? '🏆' : '🔒'}</span>
+                        </div>
+                        <button ${isLeagueUnlocked ? `onclick="startLeagueBattle('${currentRegion.id}')"` : 'disabled'} class="btn-game w-full mt-3 py-2.5 rounded-2xl font-game font-bold text-sm ${isLeagueUnlocked ? 'bg-pokeYellow text-slate-950 shadow-lg' : 'bg-black/30 text-white/60 cursor-not-allowed'}">
+                            ${isChampion ? 'Defend Champion Title' : isLeagueUnlocked ? '⚔️ Enter Final League' : `Locked (${uniqueBadgeCount}/8 Badges)`}
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-800 border border-slate-700 rounded-3xl p-4 shadow-xl">
+                        <h3 class="font-game text-base font-bold text-white mb-3 flex items-center gap-2"><span>🏆</span> ${currentRegion.name} Gym Badges</h3>
+                        <div class="grid grid-cols-4 gap-3">
+                            ${getBadgesForRegion(currentRegion.id).map(b => {
+                                const earned = regionBadges.find(eb => eb.badgeId === b.id);
+                                return `
+                                    <div class="flex flex-col items-center text-center p-2 rounded-2xl bg-slate-900/70 border ${earned ? 'border-pokeYellow/60' : 'border-slate-800'}">
+                                        <div class="w-12 h-12 ${earned ? 'animate-badge-glow' : 'opacity-20 grayscale'}">${b.svg}</div>
+                                        <p class="text-[9px] font-bold mt-1.5 leading-tight ${earned ? 'text-white' : 'text-slate-600'}">${b.name.replace(' Badge', '')}</p>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    ${state.earnedBadges.length > 0 ? `
+                        <div class="space-y-2">
+                            <h3 class="font-game text-sm font-bold text-slate-300 px-1">Victory History</h3>
+                            ${state.earnedBadges.map(eb => {
+                                const b = findBadgeAnywhere(eb.badgeId, eb.regionId);
+                                return `
+                                    <div class="flex items-center gap-3 bg-slate-800/80 border border-slate-700 rounded-2xl p-3">
+                                        <div class="w-9 h-9 shrink-0">${b.svg}</div>
+                                        <div class="flex-1 min-w-0">
+                                            <p class="font-game text-sm font-bold text-white truncate">${b.name}</p>
+                                            <p class="text-[11px] text-slate-400 truncate">${escapeHtml(eb.videoTitle)}</p>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <p class="font-game text-xs font-bold text-emerald-400">${eb.score}/${eb.total}</p>
+                                            <p class="text-[9px] text-slate-500">${eb.date}</p>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        window.onload = function () {
+            updateHeader();
+            render();
+        };
+    </script>
+</body>
+</html>
